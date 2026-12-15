@@ -1,7 +1,8 @@
 import type { ChatCompletion, ChatCompletionMessageParam, ChatCompletionTool } from 'openai/resources/chat/completions';
 import type { LlmUsageByAgent, LlmUsageStats, ModelUsageStats } from '../llm-types';
 import { AGENT_TIER, TIER_POOLS, assignmentFor, type Assignment, type ModelRef } from './assignments';
-import { getClient, isProviderConfigured } from './providers';
+import { PROVIDERS, getClient, isProviderConfigured } from './providers';
+import { reportHelmUsage } from './helmReport';
 import { acquireSlot, getHeadroomFraction, reconcileTokens, withRetry } from './rateLimiter';
 import { db } from '../supabaseHive';
 
@@ -191,11 +192,28 @@ export async function chatComplete(
   let lastErr: unknown;
   for (const ref of candidates) {
     try {
+      const startedAt = Date.now();
       const completion = await callModel(ref, params, onWarning);
       await recordUsage(agentId, ref, completion);
+      await reportHelmUsage({
+        service: ref.provider,
+        model: completion.model || ref.model,
+        keyName: PROVIDERS[ref.provider].apiKeyEnv,
+        tokensIn: completion.usage?.prompt_tokens,
+        tokensOut: completion.usage?.completion_tokens,
+        ok: true,
+        latencyMs: Date.now() - startedAt,
+      });
       return completion;
     } catch (err) {
       lastErr = err;
+      await reportHelmUsage({
+        service: ref.provider,
+        model: ref.model,
+        keyName: PROVIDERS[ref.provider].apiKeyEnv,
+        ok: false,
+        error: err instanceof Error ? err.message.slice(0, 300) : String(err).slice(0, 300),
+      });
       console.error(`[llm-router] ${agentId} via ${ref.provider}:${ref.model} failed, trying next candidate`, err);
     }
   }
