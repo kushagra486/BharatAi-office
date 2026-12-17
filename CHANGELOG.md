@@ -5,7 +5,14 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
-_Nothing yet. Every update ships as a new version; see "Versioning & fallbacks" in CLAUDE.md._
+Planned as v1.4.0 (fallback: v1.3.0) once the worker is confirmed running on Northflank.
+
+- Worker startup recovery: tasks left `working` by a worker that died
+  mid-run (redeploy, crash, host restart) are reset to `idle` on boot, so
+  their dependency chain resumes instead of stalling forever (the
+  "what is ai" project had been frozen this way since 2026-09-28).
+- Re-enabled the Nova tick GitHub Action (GitHub had disabled it for
+  inactivity) and cleared the stale "what is ai" project.
 
 ## v1.3.0 — 2026-12-17 — Redesign (live in production; falls back to v1.2.0)
 
