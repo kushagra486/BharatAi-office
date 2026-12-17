@@ -11,7 +11,8 @@ _Nothing yet. Every update ships as a new version; see "Versioning & fallbacks" 
 
 - Versioning policy: every update now ships as a new tagged version, and the
   version it replaces stays tagged as the fallback. `v1.2.0` (current
-  production) is also kept on the `backup/v1.2.0` branch. See CLAUDE.md.
+  production) is frozen on the `backup/v1.2.0` branch and this version on
+  `backup/v1.3.0`. See CLAUDE.md.
 - 20s launch video (`brag-output/brag.mp4`) plus its re-renderable sources,
   and the `brag-slim` skill used to make it.
 - Vercel Analytics wired into the root layout.
