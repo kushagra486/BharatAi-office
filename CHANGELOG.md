@@ -7,7 +7,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 _Nothing yet. Every update ships as a new version; see "Versioning & fallbacks" in CLAUDE.md._
 
-## v1.3.0 — 2026-12-17 — Redesign (tagged; production still runs v1.2.0 until merged to `main`)
+## v1.3.0 — 2026-12-17 — Redesign (live in production; falls back to v1.2.0)
 
 - Versioning policy: every update now ships as a new tagged version, and the
   version it replaces stays tagged as the fallback. `v1.2.0` (current
@@ -35,7 +35,7 @@ _Nothing yet. Every update ships as a new version; see "Versioning & fallbacks" 
   an inline send button. Out of scope: the Three.js office scene itself
   (`components/office-3d/**`), which already had its own dedicated visual
   pass.
-## v1.2.0 — 2026-09-23 — Live in production (`main` @ `0efae1d`); fallback for v1.3.0
+## v1.2.0 — 2026-09-23 — Previous production (`main` @ `0efae1d`); fallback for v1.3.0
 
 - Speed/brevity pass: capped every LLM call at 4096 output tokens (generous
   enough not to truncate a real file-write tool call, tight enough to bound

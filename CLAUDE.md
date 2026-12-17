@@ -20,5 +20,5 @@ Migrations must be additive and backward-compatible (add columns/tables, don't d
 - **Code:** `git checkout backup/vX.Y.Z` to inspect or rebuild any earlier version.
 
 ## Current versions
-- `v1.2.0` — live in production (`main` @ `0efae1d`); frozen on `backup/v1.2.0`. Fallback for v1.3.0.
-- `v1.3.0` — latest (redesign, Vercel Analytics, launch video, this policy); frozen on `backup/v1.3.0`; not live until merged to `main`.
+- `v1.3.0` — **live in production** since 2026-12-17 (redesign, Vercel Analytics, launch video, this policy); frozen on `backup/v1.3.0`.
+- `v1.2.0` — previous production (`0efae1d`); frozen on `backup/v1.2.0`. **Fallback for v1.3.0.**
