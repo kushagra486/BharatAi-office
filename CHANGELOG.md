@@ -5,6 +5,38 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+_Nothing yet. Every update ships as a new version; see "Versioning & fallbacks" in CLAUDE.md._
+
+## v1.3.0 — 2026-12-17 — Redesign (live in production; falls back to v1.2.0)
+
+- Versioning policy: every update now ships as a new tagged version, and the
+  version it replaces stays tagged as the fallback. `v1.2.0` (current
+  production) is frozen on the `backup/v1.2.0` branch and this version on
+  `backup/v1.3.0`. See CLAUDE.md.
+- 20s launch video (`brag-output/brag.mp4`) plus its re-renderable sources,
+  and the `brag-slim` skill used to make it.
+- Vercel Analytics wired into the root layout.
+- Full visual/UX redesign across every page (Office, Dashboard, Status,
+  Login) — a "Claude/Gemini/ChatGPT hybrid" pass, keeping every existing
+  panel, hook, and data flow untouched and changing presentation only.
+  Added layered surface tokens (`surface`/`surface-2`), promoted text
+  tokens (`ink`/`ink-muted`/`ink-faint`), and an `elevated`/`glow-violet`
+  shadow scale to `tailwind.config.ts`; self-hosted Inter (`next/font/google`)
+  as the primary sans typeface, with mono now reserved for genuinely
+  technical readouts (timestamps, token counts, model/provider tags, the
+  live terminal feed) instead of every label and button. New shared
+  primitives in `frontend/components/ui/` (`Button`, `Card`, `Badge`)
+  replace duplicated ad-hoc className strings with consistent hover/focus/
+  disabled states and 44px-minimum touch targets. Accessibility fixes
+  bundled into the same pass: `aria-label`s on every icon-only button,
+  visible `focus-visible` rings on inputs and controls, and a
+  `prefers-reduced-motion` guard in `globals.css` that nothing previously
+  respected. The brief composer now reads as a chat-style pill input with
+  an inline send button. Out of scope: the Three.js office scene itself
+  (`components/office-3d/**`), which already had its own dedicated visual
+  pass.
+## v1.2.0 — 2026-09-23 — Previous production (`main` @ `0efae1d`); fallback for v1.3.0
+
 - Speed/brevity pass: capped every LLM call at 4096 output tokens (generous
   enough not to truncate a real file-write tool call, tight enough to bound
   a reasoning model rambling for thousands of tokens before it ever acts —
