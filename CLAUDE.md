@@ -15,7 +15,7 @@ Every update ships as a **new version**, and the version it replaces stays avail
 Migrations must be additive and backward-compatible (add columns/tables, don't drop or rename in the same release), so that rolling the code back to the previous version still works against the new schema. Anything destructive gets its own later version, after the code no longer depends on the old shape.
 
 ### Rolling back to a fallback
-- **Frontend (Vercel):** promote the previous production deployment in the Vercel dashboard (Instant Rollback), or reset `main` to the fallback tag's commit with a revert commit — never a force-push.
+- **Frontend (Vercel):** promote the previous production deployment in the Vercel dashboard (Instant Rollback), or restore `main` to the fallback `backup/vX.Y.Z` commit with a revert commit — never a force-push.
 - **Worker (Railway):** redeploy the deployment built from the fallback commit in the Railway dashboard.
 - **Code:** `git checkout backup/vX.Y.Z` to inspect or rebuild any earlier version.
 
