@@ -19,7 +19,10 @@ export function useChatThreads(): { threads: ChatThread[]; refresh: () => void }
     refresh();
     const supabase = getSupabaseClient();
     const channel = supabase
-      .channel('chat-threads')
+      // Unique per instance: the sidebar can be mounted twice at once (desktop
+      // aside + mobile drawer), and Supabase hands back an already-subscribed
+      // channel for a repeated name, which throws when listeners are added.
+      .channel(`chat-threads-${crypto.randomUUID()}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_threads' }, refresh)
       .subscribe();
     return () => {

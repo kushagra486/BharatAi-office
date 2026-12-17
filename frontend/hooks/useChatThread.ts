@@ -41,7 +41,7 @@ export function useChatThread(threadId: string | undefined) {
     void reload();
     const supabase = getSupabaseClient();
     const channel = supabase
-      .channel(`chat-${threadId}`)
+      .channel(`chat-${threadId}-${crypto.randomUUID()}`)
       .on(
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'chat_messages', filter: `thread_id=eq.${threadId}` },
