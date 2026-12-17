@@ -15,6 +15,8 @@ Planned as v1.4.0 (fallback: v1.3.0) once the worker is confirmed running on Nor
   every call since the TPM rate-limiting release (2026-09-22): the rate
   limiter writes a `minute_tokens` window, but the table's CHECK constraint
   only allowed `minute`/`day`. Constraint widened (DB-only fix, live at once).
+- Railway retired: `railway.toml` removed; README and CLAUDE.md now point to
+  the worker on Northflank's free Sandbox (same Dockerfile, no public port).
 - Re-enabled the Nova tick GitHub Action (GitHub had disabled it for
   inactivity) and cleared the stale "what is ai" project.
 - Nova chat (planned as v1.5.0): a Claude/ChatGPT-style chat at `/chat`

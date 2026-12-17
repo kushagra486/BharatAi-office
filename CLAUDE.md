@@ -9,14 +9,14 @@ Every update ships as a **new version**, and the version it replaces stays avail
 3. **Pick the next version number**: patch (`v1.3.1`) for fixes only, minor (`v1.4.0`) for features or visible changes, major (`v2.0.0`) for breaking data/API changes.
 4. **Record it** in `CHANGELOG.md`: move the `[Unreleased]` entries under a new `## vX.Y.Z — YYYY-MM-DD — summary` heading, and note which version it falls back to.
 5. **Freeze it**: `git branch backup/vX.Y.Z <release commit> && git push origin backup/vX.Y.Z`. Also `git tag -a vX.Y.Z` and push the tag where allowed (cloud sessions' git proxy refuses tag pushes — the branch alone is enough there).
-6. **Go live** only by merging to `main` (Vercel production tracks `main`; Railway's worker tracks the development branch). The version being replaced in production is already frozen on its `backup/` branch from step 5 of its own release.
+6. **Go live** only by merging to `main` (Vercel production tracks `main`; the Northflank worker tracks the development branch). The version being replaced in production is already frozen on its `backup/` branch from step 5 of its own release.
 
 ### Database changes
 Migrations must be additive and backward-compatible (add columns/tables, don't drop or rename in the same release), so that rolling the code back to the previous version still works against the new schema. Anything destructive gets its own later version, after the code no longer depends on the old shape.
 
 ### Rolling back to a fallback
 - **Frontend (Vercel):** promote the previous production deployment in the Vercel dashboard (Instant Rollback), or restore `main` to the fallback `backup/vX.Y.Z` commit with a revert commit — never a force-push.
-- **Worker (Railway):** redeploy the deployment built from the fallback commit in the Railway dashboard.
+- **Worker (Northflank):** redeploy the build from the fallback commit in the Northflank dashboard. Never run two workers against the same database at once — each resets the other's in-flight tasks on boot.
 - **Code:** `git checkout backup/vX.Y.Z` to inspect or rebuild any earlier version.
 
 ## Current versions
