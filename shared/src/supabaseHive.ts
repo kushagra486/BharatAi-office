@@ -396,16 +396,20 @@ export async function updateTask(
   return orThrow<Task>(await db().from('tasks').update(patch).eq('id', taskId).select().single());
 }
 
-/** Removes a draft task and drops it from every other task's depends_on, so nothing waits on it forever. */
+/**
+ * Removes a draft task. Tasks that depended on it inherit its own
+ * prerequisites instead, so removing a middle step keeps the order intact
+ * (qa → after integrate, not "start immediately") and nothing waits forever.
+ */
 export async function deleteDraftTask(taskId: string): Promise<void> {
+  const removed = await getTask(taskId);
+  if (!removed || removed.status !== 'draft') throw new Error('only draft tasks can be removed');
   const { error } = await db().from('tasks').delete().eq('id', taskId).eq('status', 'draft');
   if (error) throw new Error(error.message);
   for (const t of await listTasks()) {
     if (t.depends_on.includes(taskId)) {
-      const { error: depError } = await db()
-        .from('tasks')
-        .update({ depends_on: t.depends_on.filter((d) => d !== taskId) })
-        .eq('id', t.id);
+      const deps = [...new Set([...t.depends_on.filter((d) => d !== taskId), ...removed.depends_on])];
+      const { error: depError } = await db().from('tasks').update({ depends_on: deps }).eq('id', t.id);
       if (depError) throw new Error(depError.message);
     }
   }

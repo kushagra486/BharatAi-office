@@ -11,6 +11,10 @@ Planned as v1.4.0 (fallback: v1.3.0) once the worker is confirmed running on Nor
   mid-run (redeploy, crash, host restart) are reset to `idle` on boot, so
   their dependency chain resumes instead of stalling forever (the
   "what is ai" project had been frozen this way since 2026-09-28).
+- Fixed Groq (and any provider with a tokens-per-minute limit) failing on
+  every call since the TPM rate-limiting release (2026-09-22): the rate
+  limiter writes a `minute_tokens` window, but the table's CHECK constraint
+  only allowed `minute`/`day`. Constraint widened (DB-only fix, live at once).
 - Re-enabled the Nova tick GitHub Action (GitHub had disabled it for
   inactivity) and cleared the stale "what is ai" project.
 - Nova chat (planned as v1.5.0): a Claude/ChatGPT-style chat at `/chat`
