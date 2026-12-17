@@ -7,6 +7,7 @@ export interface WorkingProjectsPanelProps {
 
 const STATUS_LABEL: Record<string, string> = {
   planning: 'Planning',
+  awaiting_approval: 'Awaiting approval',
   in_progress: 'In progress',
   complete: 'Complete',
 };

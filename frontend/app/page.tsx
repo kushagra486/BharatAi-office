@@ -7,6 +7,7 @@ import { useLlmUsage } from '@/hooks/useLlmUsage';
 import { useAuthGuard } from '@/hooks/useAuthGuard';
 import { abandonProject, approveEscalation, denyEscalation, submitBrief } from '@/lib/daemonApi';
 import { HudBar } from '@/components/office/HudBar';
+import { AppShell } from '@/components/shell/AppShell';
 import { BriefStrip } from '@/components/office/BriefStrip';
 import { ApprovalsDock } from '@/components/office/ApprovalsDock';
 import { MemoryRecallPanel } from '@/components/office/MemoryRecallPanel';
@@ -45,6 +46,7 @@ export default function Home() {
   if (!ready) return null;
 
   return (
+    <AppShell>
     <main className="flex min-h-screen flex-col bg-void">
       <HudBar
         sessionId={SESSION_ID}
@@ -81,5 +83,6 @@ export default function Home() {
         onClose={() => setSelectedAgentId(null)}
       />
     </main>
+    </AppShell>
   );
 }

@@ -16,11 +16,13 @@ export const TOKENS = {
 
 export type TokenName = keyof typeof TOKENS;
 
-export const STATUS_COLOR: Record<'working' | 'idle' | 'blocked' | 'done', string> = {
+export const STATUS_COLOR: Record<'working' | 'idle' | 'blocked' | 'done' | 'draft' | 'paused', string> = {
   working: TOKENS.cyan,
   idle: '#6B7686',
   blocked: TOKENS.magenta,
   done: TOKENS.green,
+  draft: TOKENS.violet,
+  paused: TOKENS.amber,
 };
 
 export const MESSAGE_COLOR: Record<'task' | 'handoff' | 'escalation' | 'report', string> = {

@@ -6,6 +6,7 @@ import { useModelUsage } from '@/hooks/useModelUsage';
 import { useProjectFiles } from '@/hooks/useProjectFiles';
 import { useAuthGuard } from '@/hooks/useAuthGuard';
 import { HudBar } from '@/components/office/HudBar';
+import { AppShell } from '@/components/shell/AppShell';
 import { DashboardStatTiles } from '@/components/dashboard/DashboardStatTiles';
 import { MeetingSummaryBoard } from '@/components/dashboard/MeetingSummaryBoard';
 import { WorkingProjectsPanel } from '@/components/dashboard/WorkingProjectsPanel';
@@ -29,6 +30,7 @@ export default function DashboardPage() {
   if (!ready) return null;
 
   return (
+    <AppShell>
     <main className="flex min-h-screen flex-col bg-void">
       <HudBar sessionId={SESSION_ID} connected={connected} />
 
@@ -60,5 +62,6 @@ export default function DashboardPage() {
         <AgentRosterGrid agents={agents} usage={usage} />
       </div>
     </main>
+    </AppShell>
   );
 }

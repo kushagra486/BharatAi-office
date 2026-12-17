@@ -12,3 +12,4 @@ export * as llmAssignments from './llm/assignments';
 export * as llmRateLimiter from './llm/rateLimiter';
 export * as llmRouter from './llm/router';
 export * as nova from './nova/nova';
+export * as novaChat from './nova/chat';

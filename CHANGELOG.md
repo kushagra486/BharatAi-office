@@ -13,6 +13,21 @@ Planned as v1.4.0 (fallback: v1.3.0) once the worker is confirmed running on Nor
   "what is ai" project had been frozen this way since 2026-09-28).
 - Re-enabled the Nova tick GitHub Action (GitHub had disabled it for
   inactivity) and cleared the stale "what is ai" project.
+- Nova chat (planned as v1.5.0): a Claude/ChatGPT-style chat at `/chat`
+  where you talk to Nova, the manager. Threads in a new left sidebar (each
+  linked to the project it started); Nova answers from live project state
+  and acts through tools — start a project, report status, instruct one
+  agent, pause/resume an agent, abandon a project.
+- Plan approval: projects started from chat are planned as draft tasks that
+  you can edit (title, assignee) or remove before pressing Approve; nothing
+  is dispatched until then.
+- Suggestion chips: starter prompts on a new chat, and three "what next"
+  briefs from Nova when a project finishes.
+- Stall alerts: when an agent fails or escalates, Nova posts a plain-language
+  alert in the project's chat with Approve/Deny inline.
+- Instructions to agents (via Nova) reach the running agent at its next step.
+- DB (additive): `chat_threads`, `chat_messages`; task statuses `draft` and
+  `paused`.
 
 ## v1.3.0 — 2026-12-17 — Redesign (live in production; falls back to v1.2.0)
 

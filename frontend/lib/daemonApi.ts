@@ -1,4 +1,4 @@
-import type { Agent, BriefRecord, Escalation, HiveMessage, LlmUsageByAgent, MemoryEntry, ModelUsageStats, ProjectFile, Task } from '@bharat-ai-office/shared';
+import type { Agent, BriefRecord, ChatMessage, ChatThread, Escalation, HiveMessage, LlmUsageByAgent, MemoryEntry, ModelUsageStats, ProjectFile, Task } from '@bharat-ai-office/shared';
 import { clearToken, getToken } from './authToken';
 
 // Same-origin now — the API used to be a separate daemon process (a
@@ -139,4 +139,28 @@ export async function getTaskDiff(taskId: string): Promise<string | null> {
   const res = await fetch(url);
   if (!res.ok) return null;
   return res.text();
+}
+
+// --- Nova chat ---------------------------------------------------------------
+
+export async function listChatThreads(): Promise<ChatThread[]> {
+  return request<ChatThread[]>('/api/chat/threads');
+}
+
+export async function getChatThread(id: string): Promise<{ thread: ChatThread; messages: ChatMessage[] }> {
+  return request(`/api/chat/threads/${encodeURIComponent(id)}`);
+}
+
+/** Sends a message to Nova (a new thread when threadId is omitted); resolves once she has replied. */
+export async function sendChatMessage(content: string, threadId?: string): Promise<{ threadId: string; reply: ChatMessage }> {
+  return postJson('/api/chat', { content, threadId });
+}
+
+export type PlanAction =
+  | { action: 'approve' }
+  | { action: 'remove'; id: string }
+  | { action: 'update'; id: string; title?: string; description?: string; agentId?: string };
+
+export async function planAction(action: PlanAction): Promise<unknown> {
+  return postJson('/api/plan', action);
 }
