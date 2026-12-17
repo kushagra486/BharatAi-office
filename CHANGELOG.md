@@ -5,6 +5,16 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+_Nothing yet. Every update ships as a new version; see "Versioning & fallbacks" in CLAUDE.md._
+
+## v1.3.0 — 2026-12-17 — Redesign (tagged; production still runs v1.2.0 until merged to `main`)
+
+- Versioning policy: every update now ships as a new tagged version, and the
+  version it replaces stays tagged as the fallback. `v1.2.0` (current
+  production) is also kept on the `backup/v1.2.0` branch. See CLAUDE.md.
+- 20s launch video (`brag-output/brag.mp4`) plus its re-renderable sources,
+  and the `brag-slim` skill used to make it.
+- Vercel Analytics wired into the root layout.
 - Full visual/UX redesign across every page (Office, Dashboard, Status,
   Login) — a "Claude/Gemini/ChatGPT hybrid" pass, keeping every existing
   panel, hook, and data flow untouched and changing presentation only.
@@ -24,6 +34,8 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   an inline send button. Out of scope: the Three.js office scene itself
   (`components/office-3d/**`), which already had its own dedicated visual
   pass.
+## v1.2.0 — 2026-09-23 — Live in production (`main` @ `0efae1d`); fallback for v1.3.0
+
 - Speed/brevity pass: capped every LLM call at 4096 output tokens (generous
   enough not to truncate a real file-write tool call, tight enough to bound
   a reasoning model rambling for thousands of tokens before it ever acts —
