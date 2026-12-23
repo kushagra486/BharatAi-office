@@ -16,3 +16,21 @@ export async function requireAuth(request: Request): Promise<NextResponse | null
   }
   return null;
 }
+
+/**
+ * Owner-only gate for the Keys page and its API. Unlike requireAuth it never
+ * lets a request through just because APP_PASSWORD isn't set: an owner
+ * password must exist (403 owner_not_set otherwise) and the caller must hold
+ * a valid session (401 otherwise).
+ */
+export async function requireOwner(request: Request): Promise<NextResponse | null> {
+  if (!(await auth.ownerPasswordSet())) {
+    return NextResponse.json({ error: 'owner_not_set' }, { status: 403, headers: { 'Cache-Control': 'no-store' } });
+  }
+  const header = request.headers.get('authorization');
+  const token = header?.startsWith('Bearer ') ? header.slice('Bearer '.length) : undefined;
+  if (!(await auth.isValidSession(token))) {
+    return NextResponse.json({ error: 'unauthorized' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
+  }
+  return null;
+}

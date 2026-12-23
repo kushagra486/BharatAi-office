@@ -1,4 +1,5 @@
 import OpenAI from 'openai';
+import { getProviderKey } from './keyStore';
 
 // All providers expose (or offer a compatibility shim for) an OpenAI-style
 // chat completions API, so one client class serves all of them — just a
@@ -47,26 +48,26 @@ export const PROVIDERS: Record<ProviderId, ProviderConfig> = {
   },
 };
 
-const clients = new Map<ProviderId, OpenAI>();
+// Keys come from the Keys page (Supabase Vault) first, then env vars — see
+// keyStore.ts. Callers refresh that cache with ensureKeysFresh() before
+// routing (router.ts does this).
+const clients = new Map<ProviderId, { key: string; client: OpenAI }>();
 
 export function isProviderConfigured(provider: ProviderId): boolean {
-  return Boolean(process.env[PROVIDERS[provider].apiKeyEnv]);
+  return Boolean(getProviderKey(provider));
 }
 
-/** Lazily constructs and memoizes one OpenAI client per provider. */
+/** Lazily constructs one OpenAI client per provider, rebuilt when its key changes. */
 export function getClient(provider: ProviderId): OpenAI {
-  const existing = clients.get(provider);
-  if (existing) return existing;
-
   const config = PROVIDERS[provider];
-  const apiKey = process.env[config.apiKeyEnv];
+  const apiKey = getProviderKey(provider);
   if (!apiKey) {
-    throw new Error(
-      `LLM provider "${provider}" is not configured — set ${config.apiKeyEnv} in the environment.`
-    );
+    throw new Error(`LLM provider "${provider}" has no key — add one on the Keys page (or set ${config.apiKeyEnv}).`);
   }
+  const existing = clients.get(provider);
+  if (existing && existing.key === apiKey) return existing.client;
 
   const client = new OpenAI({ apiKey, baseURL: config.baseURL, defaultHeaders: config.defaultHeaders });
-  clients.set(provider, client);
+  clients.set(provider, { key: apiKey, client });
   return client;
 }

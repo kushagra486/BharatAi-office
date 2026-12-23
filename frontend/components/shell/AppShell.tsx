@@ -13,6 +13,7 @@ export function useAppShell() {
 }
 
 const ICON_PATHS: Record<string, string> = {
+  key: 'M15 7a3 3 0 1 1-2.6 4.5L5 19v-3h3v-3h3l1.5-1.5A3 3 0 0 1 15 7z',
   chat: 'M4 5h16v10H8l-4 4V5z',
   office: 'M3 21V9l9-6 9 6v12M9 21v-6h6v6',
   dashboard: 'M4 13h6V4H4v9zm10 7h6v-9h-6v9zM4 20h6v-4H4v4zm10-11h6V4h-6v5z',
@@ -33,6 +34,7 @@ const NAV = [
   { href: '/', label: 'Office', icon: 'office' },
   { href: '/dashboard', label: 'Dashboard', icon: 'dashboard' },
   { href: '/status', label: 'Status', icon: 'status' },
+  { href: '/keys', label: 'Keys', icon: 'key' },
 ] as const;
 
 function isActive(pathname: string, href: string): boolean {

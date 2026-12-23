@@ -8,6 +8,7 @@
 export * as supabaseHive from './supabaseHive';
 export * as auth from './auth';
 export * as llmProviders from './llm/providers';
+export * as keyStore from './llm/keyStore';
 export * as llmAssignments from './llm/assignments';
 export * as llmRateLimiter from './llm/rateLimiter';
 export * as llmRouter from './llm/router';
