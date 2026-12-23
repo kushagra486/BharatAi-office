@@ -151,6 +151,73 @@ export const ASSIGNMENTS: Record<string, Assignment> = {
       { provider: 'groq', model: 'openai/gpt-oss-20b' },
     ],
   },
+  // --- team expansion (v1.6.0): nine more seats -----------------------------
+  // Same rule as above: spread primaries across providers and give agents
+  // that share a primary disjoint fallback chains. NVIDIA's
+  // llama-3.2-11b-vision is retired (410), so none of these use it.
+  aanya: {
+    primary: { provider: 'groq', model: 'openai/gpt-oss-20b' },
+    fallbacks: [
+      { provider: 'nvidia', model: 'z-ai/glm-5.3-flash' },
+      { provider: 'openrouter', model: 'nex-agi/nex-n2.5-pro:free' },
+    ],
+  },
+  aditya: {
+    primary: { provider: 'openrouter', model: 'nvidia/nemotron-3-super-120b-a12b:free' },
+    fallbacks: [
+      { provider: 'groq', model: 'openai/gpt-oss-120b' },
+      { provider: 'nvidia', model: 'z-ai/glm-5.3' },
+    ],
+  },
+  kabir: {
+    primary: { provider: 'nvidia', model: 'z-ai/glm-5.3' },
+    fallbacks: [
+      { provider: 'groq', model: 'openai/gpt-oss-120b' },
+      { provider: 'openrouter', model: 'poolside/laguna-s-2.1:free' },
+    ],
+  },
+  zoya: {
+    primary: { provider: 'nvidia', model: 'z-ai/glm-5.3-flash' },
+    fallbacks: [
+      { provider: 'openrouter', model: 'nvidia/nemotron-3-super-120b-a12b:free' },
+      { provider: 'groq', model: 'openai/gpt-oss-20b' },
+    ],
+  },
+  rohan: {
+    primary: { provider: 'groq', model: 'openai/gpt-oss-120b' },
+    fallbacks: [
+      { provider: 'openrouter', model: 'liquid/lfm-2.5-2.6b:free' },
+      { provider: 'nvidia', model: 'z-ai/glm-5.3-flash' },
+    ],
+  },
+  kavya: {
+    primary: { provider: 'openrouter', model: 'nex-agi/nex-n2.5-pro:free' },
+    fallbacks: [
+      { provider: 'nvidia', model: 'z-ai/glm-5.3' },
+      { provider: 'groq', model: 'openai/gpt-oss-20b' },
+    ],
+  },
+  vikram: {
+    primary: { provider: 'nvidia', model: 'z-ai/glm-5.3-flash' },
+    fallbacks: [
+      { provider: 'groq', model: 'openai/gpt-oss-120b' },
+      { provider: 'openrouter', model: 'liquid/lfm-2.5-2.6b:free' },
+    ],
+  },
+  neha: {
+    primary: { provider: 'groq', model: 'openai/gpt-oss-20b' },
+    fallbacks: [
+      { provider: 'openrouter', model: 'poolside/laguna-s-2.1:free' },
+      { provider: 'nvidia', model: 'z-ai/glm-5.3' },
+    ],
+  },
+  sana: {
+    primary: { provider: 'openrouter', model: 'liquid/lfm-2.5-2.6b:free' },
+    fallbacks: [
+      { provider: 'groq', model: 'openai/gpt-oss-120b' },
+      { provider: 'nvidia', model: 'z-ai/glm-5.3-flash' },
+    ],
+  },
 };
 
 export function assignmentFor(agentId: string): Assignment {
@@ -192,6 +259,15 @@ export const AGENT_TIER: Partial<Record<string, Tier>> = {
   meera: 'light',
   tanya: 'light',
   isha: 'light',
+  kabir: 'code',
+  zoya: 'code',
+  aanya: 'light',
+  aditya: 'light',
+  rohan: 'light',
+  kavya: 'light',
+  vikram: 'light',
+  neha: 'light',
+  sana: 'light',
 };
 
 // "code": heavier reasoning/implementation work (architecture, backend,

@@ -7,6 +7,24 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 Planned as v1.4.0 (fallback: v1.3.0) once the worker is confirmed running on Northflank.
 
+Team of 20 + 3D office upgrade (planned v1.6.0):
+
+- Nine new employees: Aanya (Product Manager), Aditya (Researcher), Kabir
+  (Mobile Developer), Zoya (Data Engineer), Rohan (Marketing Lead), Kavya
+  (Content Writer), Vikram (SEO Specialist), Neha (Customer Support Lead),
+  Sana (Legal & Compliance). New departments: Product and Growth. Each has a
+  role scope, LLM routing and tier, an identity color, a 3D character and
+  a portrait.
+- The roster now comes from code (`shared/src/roster.ts`), not the
+  `agents` table; the table only backs foreign keys. **Release step:**
+  insert the nine new `agents` rows (additive) when this merges to main.
+- 3D office: the floor grows from 30x17 to 40x24, with desks in department
+  pods and hanging department signs. Characters breathe, glance around and
+  bounce as they walk, and have contact shadows. Hovering shows a name tag;
+  clicking glides the camera onto that employee and opens their panel.
+- `frontend/assets-src/minecraft-characters/generate.mjs` generates the new
+  characters on the same rig as the original 11.
+
 - Worker startup recovery: tasks left `working` by a worker that died
   mid-run (redeploy, crash, host restart) are reset to `idle` on boot, so
   their dependency chain resumes instead of stalling forever (the

@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { ActivityFeedEntry, Agent, BriefRecord, Escalation, HiveMessage, Task } from '@bharat-ai-office/shared';
-import { getAuthStatus, getBrief, listAgents, listEscalations, listMessages, listTasks } from '@/lib/daemonApi';
+import { ROSTER } from '@bharat-ai-office/shared';
+import { getAuthStatus, getBrief, listEscalations, listMessages, listTasks } from '@/lib/daemonApi';
 import { getToken } from '@/lib/authToken';
 import { getSupabaseClient } from '@/lib/supabaseClient';
 
@@ -26,7 +27,10 @@ const ACTIVITY_FEED_CAP = 200;
 
 const initialState: HiveSocketState = {
   connected: false,
-  agents: [],
+  // The roster (who works here, departments, desk positions) is code-defined
+  // in shared/src/roster.ts — the same list Nova plans from. The `agents`
+  // table only mirrors it so tasks/messages can reference agents by FK.
+  agents: ROSTER,
   tasks: [],
   messages: [],
   escalations: [],
@@ -74,15 +78,14 @@ export function useHiveSocket(): HiveSocketState {
       }
 
       try {
-        const [agents, tasks, messages, escalations, brief] = await Promise.all([
-          listAgents(),
+        const [tasks, messages, escalations, brief] = await Promise.all([
           listTasks(),
           listMessages(),
           listEscalations(),
           getBrief(),
         ]);
         if (cancelledRef.current) return;
-        setState((prev) => ({ ...prev, connected: true, agents, tasks, messages, escalations, brief }));
+        setState((prev) => ({ ...prev, connected: true, tasks, messages, escalations, brief }));
       } catch (err) {
         console.error('[useHiveSocket] initial fetch failed', err);
       }
