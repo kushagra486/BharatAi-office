@@ -5,9 +5,18 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
-Planned as v1.4.0 (fallback: v1.3.0) once the worker is confirmed running on Northflank.
+## v1.4.0 — 2026-12-24 — Nova chat, team of 20, bigger 3D office, Keys page (falls back to v1.3.0)
 
-Keys page (planned v1.7.0):
+Released early, at the owner's request, so the Keys page can be used. The
+worker isn't running yet (hosting undecided), so task execution itself is
+not yet verified end-to-end. Everything below was built and tested on
+Vercel previews.
+
+Rollback note: v1.3.0 reads agents from the `agents` table, which now has
+20 rows; on v1.3.0 the 9 new employees appear as desks without characters
+on the old floor (cosmetic only).
+
+Keys page:
 
 - `/keys`: paste an AI provider key once. It is stored encrypted in
   Supabase Vault, tested straight away, and used by the API routes and the
@@ -21,7 +30,7 @@ Keys page (planned v1.7.0):
 - DB (additive): `provider_keys`, `owner_auth`, and service-role-only
   `provider_key_*` functions.
 
-Team of 20 + 3D office upgrade (planned v1.6.0):
+Team of 20 + 3D office upgrade:
 
 - Nine new employees: Aanya (Product Manager), Aditya (Researcher), Kabir
   (Mobile Developer), Zoya (Data Engineer), Rohan (Marketing Lead), Kavya
@@ -30,8 +39,8 @@ Team of 20 + 3D office upgrade (planned v1.6.0):
   role scope, LLM routing and tier, an identity color, a 3D character and
   a portrait.
 - The roster now comes from code (`shared/src/roster.ts`), not the
-  `agents` table; the table only backs foreign keys. **Release step:**
-  insert the nine new `agents` rows (additive) when this merges to main.
+  `agents` table; the table only backs foreign keys. The nine new rows
+  were inserted (additive) at release.
 - 3D office: the floor grows from 30x17 to 40x24, with desks in department
   pods and hanging department signs. Characters breathe, glance around and
   bounce as they walk, and have contact shadows. Hovering shows a name tag;
@@ -67,7 +76,7 @@ Team of 20 + 3D office upgrade (planned v1.6.0):
 - DB (additive): `chat_threads`, `chat_messages`; task statuses `draft` and
   `paused`.
 
-## v1.3.0 — 2026-12-17 — Redesign (live in production; falls back to v1.2.0)
+## v1.3.0 — 2026-12-17 — Redesign (previous production; fallback for v1.4.0)
 
 - Versioning policy: every update now ships as a new tagged version, and the
   version it replaces stays tagged as the fallback. `v1.2.0` (current
