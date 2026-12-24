@@ -78,7 +78,7 @@ flowchart TB
         Cron["nova-tick.yml — 5-min schedule<br/>(Vercel's own cron is daily-only)"]
     end
 
-    subgraph Railway["Railway — persistent worker"]
+    subgraph Worker["Northflank — persistent worker"]
         Dispatch["dispatch loop — polls for ready tasks"]
         Runner["AgentRunner — per-agent tool-use loop<br/>read_file · write_file · run_command"]
         Git["single-committer git module"]
@@ -110,7 +110,7 @@ flowchart TB
     API --> LLMs
 ```
 
-**Why split this way:** the frontend's API routes are stateless request/response — a perfect fit for serverless. Nova's periodic reasoning (escalation triage, QA) is idempotent against Postgres, so a fresh serverless invocation every 5 minutes is safe — that's `/api/cron/nova-tick`, pinged by a GitHub Actions schedule instead of Vercel's own cron (which is daily-only on the free tier). But an employee's actual work — editing real files and making real git commits against one working tree — can't be a stateless function call; it needs a long-lived process holding a real checkout. That's the one thing that runs on Railway instead.
+**Why split this way:** the frontend's API routes are stateless request/response — a perfect fit for serverless. Nova's periodic reasoning (escalation triage, QA) is idempotent against Postgres, so a fresh serverless invocation every 5 minutes is safe — that's `/api/cron/nova-tick`, pinged by a GitHub Actions schedule instead of Vercel's own cron (which is daily-only on the free tier). But an employee's actual work — editing real files and making real git commits against one working tree — can't be a stateless function call; it needs a long-lived process holding a real checkout. That's the one thing that runs on a persistent worker (Northflank) instead.
 
 ## Task lifecycle
 
@@ -119,7 +119,7 @@ sequenceDiagram
     actor You
     participant Nova
     participant DB as Supabase (Postgres)
-    participant Worker as Railway worker
+    participant Worker as Worker (Northflank)
     participant Agent as Employee agent
     participant LLM as LLM provider
 
@@ -145,7 +145,7 @@ sequenceDiagram
 |---|---|
 | Frontend | Next.js 14 (App Router), TypeScript, Tailwind, Three.js (3D office floor) |
 | Backend API | Next.js API routes (serverless) |
-| Persistent worker | Node.js + TypeScript, Docker, deployed on Railway |
+| Persistent worker | Node.js + TypeScript, Docker, deployed on Northflank (free Sandbox) |
 | Database + Realtime | Supabase (Postgres + `postgres_changes`) |
 | LLM providers | NVIDIA NIM, Groq, OpenRouter — routed with per-agent fallback chains |
 | Hosting | Vercel (primary) + Netlify (mirror) |
@@ -158,7 +158,7 @@ sequenceDiagram
 |---|---|
 | `/shared` | Hive types, agent roster, LLM router/providers/assignments, design tokens — imported by both the frontend and the worker so schema and roster never drift apart |
 | `/frontend` | Next.js app — office floor UI, dashboard, status board, all API routes, and the `nova-tick` cron endpoint |
-| `/daemon` | The Railway worker — dispatch loop, `AgentRunner` tool-use loop, single-committer git module |
+| `/daemon` | The persistent worker — dispatch loop, `AgentRunner` tool-use loop, single-committer git module |
 | `/electron` | Native desktop wrapper — spawns the frontend and worker locally and shows the frontend in a window |
 | `.github/workflows/nova-tick.yml` | 5-minute GitHub Actions schedule that pings `/api/cron/nova-tick` |
 
@@ -196,7 +196,7 @@ npm run electron    # spawns the frontend + worker, opens a native window
 
 1. **Supabase** — create a project, apply the schema, grab the URL + service-role key + anon key.
 2. **Frontend** — import the repo into Vercel (root directory `frontend`, `vercel.json` handles the monorepo build) or Netlify; set the Supabase + LLM provider env vars from `.env.example`.
-3. **Worker** — deploy the repo root's `Dockerfile` to Railway (or any Docker host); it only needs outbound HTTPS to Supabase and the LLM providers, plus a writable volume for `PROJECT_WORKDIR` if you want commit history to survive restarts.
+3. **Worker** — deploy the repo root's `Dockerfile` to Northflank (or any Docker host; no public port needed); it only needs outbound HTTPS to Supabase and the LLM providers, plus a writable volume for `PROJECT_WORKDIR` if you want commit history to survive restarts.
 4. **Nova's tick** — add `APP_URL` (your deployed frontend URL) and `CRON_SECRET` (matching the one set on the frontend) as GitHub Actions repo secrets so `.github/workflows/nova-tick.yml` can ping `/api/cron/nova-tick` every 5 minutes.
 
 ## License

@@ -1,5 +1,5 @@
 import { ensureRepo } from './git/gitModule';
-import { startDispatchLoop } from './dispatch';
+import { recoverOrphanedTasks, startDispatchLoop } from './dispatch';
 import { env } from './env';
 
 // This worker is the one piece of the old daemon that stays a persistent
@@ -10,6 +10,7 @@ import { env } from './env';
 // ready tasks and runs them.
 async function main() {
   await ensureRepo();
+  await recoverOrphanedTasks();
   startDispatchLoop();
 
   console.log(`[worker] project workdir: ${env.PROJECT_WORKDIR}`);

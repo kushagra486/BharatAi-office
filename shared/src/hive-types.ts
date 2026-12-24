@@ -1,7 +1,10 @@
 // Typed mirrors of the Hive SQLite schema (see daemon/src/hive/schema.sql).
 // Shared between daemon and frontend so WebSocket payloads are type-safe end to end.
 
-export type TaskStatus = 'idle' | 'working' | 'blocked' | 'done';
+// 'draft' = part of a plan Nova proposed that the user hasn't approved yet
+// (the worker only dispatches 'idle', so drafts never start on their own);
+// 'paused' = stopped by the user from the agent's page until resumed.
+export type TaskStatus = 'idle' | 'working' | 'blocked' | 'done' | 'draft' | 'paused';
 export type MessageType = 'task' | 'handoff' | 'escalation' | 'report';
 export type EscalationResolution = 'pending' | 'approved' | 'denied';
 
@@ -73,6 +76,42 @@ export interface Escalation {
   resolution: EscalationResolution;
   created_at: string;
   resolved_at: string | null;
+}
+
+// --- Nova chat --------------------------------------------------------------
+
+export type ChatRole = 'user' | 'nova' | 'agent' | 'system';
+
+export interface ChatThread {
+  id: string;
+  title: string;
+  /** brief.created_at of the project this thread started — the project's identity. */
+  project_created_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Structured extras a chat message can carry, rendered as cards/chips by the chat UI. */
+export interface ChatMessageMeta {
+  /** Nova proposed a plan; the draft tasks are its live content. */
+  plan?: boolean;
+  /** Follow-up prompts shown as clickable chips. */
+  suggestions?: string[];
+  /** A stall alert; when it's an escalation, the UI offers Approve/Deny inline. */
+  alert?: { agentId: string; kind: 'escalation' | 'failed'; escalationId?: number };
+}
+
+export interface ChatMessage {
+  id: number;
+  /** null for messages in an agent's own conversation (agent_id set). */
+  thread_id: string | null;
+  role: ChatRole;
+  agent_id: string | null;
+  content: string;
+  meta: ChatMessageMeta | null;
+  created_at: string;
+  /** For user→agent instructions: when the worker handed it to the running agent. */
+  delivered_at: string | null;
 }
 
 // --- WebSocket event envelope -------------------------------------------

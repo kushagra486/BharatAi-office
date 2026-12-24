@@ -15,6 +15,15 @@ export const AGENT_COLOR_HEX: Record<string, string> = {
   '--blue': '#5B7FFF',
   '--pink': '#FF4FC3',
   '--rose': '#FF4D79',
+  '--indigo': '#6366F1',
+  '--slate': '#94A3B8',
+  '--amber': '#F5A623',
+  '--teal': '#14B8A6',
+  '--coral': '#FF7A59',
+  '--fuchsia': '#D946EF',
+  '--olive': '#A3A83A',
+  '--purple': '#A855F7',
+  '--brown': '#B7794A',
 };
 
 export function agentColorHex(colorToken: string): string {

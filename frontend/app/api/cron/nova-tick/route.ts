@@ -1,4 +1,4 @@
-import { nova } from '@bharat-ai-office/shared/server';
+import { keyStore, nova } from '@bharat-ai-office/shared/server';
 import { jsonNoStore } from '@/lib/noStoreJson';
 
 // Replaces frontend/netlify/functions/nova-tick.mts now that hosting moved
@@ -27,6 +27,12 @@ export async function GET(request: Request) {
     await nova.runQaPassIfComplete();
   } catch (err) {
     console.error('[nova-tick] QA pass failed', err);
+  }
+
+  try {
+    await keyStore.checkSavedKeysDaily(); // each saved key re-tested at most once a day
+  } catch (err) {
+    console.error('[nova-tick] key check failed', err);
   }
 
   return jsonNoStore({ ok: true });

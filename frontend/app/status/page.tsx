@@ -4,6 +4,7 @@ import { useHiveSocket } from '@/hooks/useHiveSocket';
 import { useLlmUsage } from '@/hooks/useLlmUsage';
 import { useAuthGuard } from '@/hooks/useAuthGuard';
 import { HudBar } from '@/components/office/HudBar';
+import { AppShell } from '@/components/shell/AppShell';
 import { AgentStatusGrid } from '@/components/status/AgentStatusGrid';
 
 const SESSION_ID = 'OFFICE-001';
@@ -17,6 +18,7 @@ export default function StatusPage() {
   if (!ready) return null;
 
   return (
+    <AppShell>
     <main className="flex min-h-screen flex-col bg-void">
       <HudBar sessionId={SESSION_ID} connected={connected} />
 
@@ -28,5 +30,6 @@ export default function StatusPage() {
         <AgentStatusGrid agents={agents} tasks={tasks} escalations={escalations} usage={usage} />
       </div>
     </main>
+    </AppShell>
   );
 }

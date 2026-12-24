@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { Agent, MessageType, TaskStatus } from '@bharat-ai-office/shared';
-import { EMPLOYEE_ROSTER, MESSAGE_COLOR } from '@bharat-ai-office/shared';
+import { DEPARTMENTS, EMPLOYEE_ROSTER, MESSAGE_COLOR } from '@bharat-ai-office/shared';
 import type { Office3DAssets } from './assets3d';
 import { cloneWithMaterials } from './assets3d';
 import { CharacterEntity } from './CharacterEntity';
@@ -60,7 +60,9 @@ const PROP_SCALE = 1.7;
 // depth, lighting, shadows) rendered with NO perspective distortion, so
 // distance from the camera no longer shrinks objects. This is what gives a
 // true-3D scene the flat, consistent-scale read of a 2D top-down game.
-const ORTHO_VIEW_SIZE = 9.5;
+const ORTHO_VIEW_SIZE = 11; // fits the 40x24 floor (was 9.5 for 30x17)
+const FOCUS_ZOOM = 1.9;
+const FOCUS_EASE = 4; // per-second easing factor for click-to-focus
 
 function easeInOut(t: number): number {
   return t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
@@ -129,20 +131,24 @@ export class OfficeScene3D {
     canvas: HTMLCanvasElement
   ) {
     this.scene.background = new THREE.Color(0xebe6d8);
-    this.scene.fog = new THREE.Fog(0xebe6d8, 30, 50);
+    this.scene.fog = new THREE.Fog(0xebe6d8, 42, 70);
 
     this.camera = new THREE.OrthographicCamera(-ORTHO_VIEW_SIZE, ORTHO_VIEW_SIZE, ORTHO_VIEW_SIZE, -ORTHO_VIEW_SIZE, 0.1, 100);
-    this.camera.position.set(0, 15.5, 12.5);
+    this.camera.position.set(0, 21, 17);
     this.camera.lookAt(0, 0.4, 0);
 
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.target.set(0, 0.4, 0);
-    this.controls.minZoom = 0.6;
-    this.controls.maxZoom = 2.2;
+    this.controls.minZoom = 0.7;
+    this.controls.maxZoom = 3;
     this.controls.maxPolarAngle = Math.PI / 2 - 0.05;
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
     this.controls.update();
+    // Any manual orbit/zoom cancels an in-progress click-to-focus glide.
+    this.controls.addEventListener('start', () => {
+      this.focusTarget = null;
+    });
 
     this.buildLights();
     this.buildFloor();
@@ -151,6 +157,7 @@ export class OfficeScene3D {
     this.buildReviewTable();
     this.buildDecor();
     this.buildWires();
+    this.buildDepartmentSigns();
 
     this.scene.add(this.charactersLayer, this.effectsLayer);
     for (const agent of this.agents) {
@@ -166,24 +173,76 @@ export class OfficeScene3D {
     }
 
     canvas.addEventListener('pointerdown', this.handlePointerDown);
+    canvas.addEventListener('pointermove', this.handlePointerMove);
+    canvas.addEventListener('pointerleave', this.handlePointerLeave);
     this.pointerCanvas = canvas;
   }
 
   private pointerCanvas: HTMLCanvasElement;
+  private hoveredId: string | null = null;
+  private focusTarget: { target: THREE.Vector3; zoom: number } | null = null;
 
-  private handlePointerDown = (ev: PointerEvent): void => {
+  /** Which character (if any) is under the pointer. Sprites (labels, dots) are skipped so they never steal clicks. */
+  private agentAt(ev: PointerEvent): string | null {
     const rect = this.pointerCanvas.getBoundingClientRect();
     const ndc = new THREE.Vector2(
       ((ev.clientX - rect.left) / rect.width) * 2 - 1,
       -((ev.clientY - rect.top) / rect.height) * 2 + 1
     );
     this.raycaster.setFromCamera(ndc, this.camera);
-    const hits = this.raycaster.intersectObjects(this.charactersLayer.children, true);
-    if (hits.length === 0) return;
+    const hits = this.raycaster.intersectObjects(this.charactersLayer.children, true).filter((h) => !(h.object as THREE.Sprite).isSprite);
+    if (hits.length === 0) return null;
     let obj: THREE.Object3D | null = hits[0].object;
     while (obj && !obj.userData.agentId) obj = obj.parent;
-    if (obj) this.onSelectAgent(obj.userData.agentId as string);
+    return obj ? (obj.userData.agentId as string) : null;
+  }
+
+  private handlePointerDown = (ev: PointerEvent): void => {
+    const id = this.agentAt(ev);
+    if (!id) return;
+    this.focusOn(id);
+    this.onSelectAgent(id);
   };
+
+  private handlePointerMove = (ev: PointerEvent): void => {
+    if (ev.pointerType === 'touch') return; // no hover on touch; tap selects
+    this.setHovered(this.agentAt(ev));
+  };
+
+  private handlePointerLeave = (): void => this.setHovered(null);
+
+  private setHovered(id: string | null): void {
+    if (id === this.hoveredId) return;
+    if (this.hoveredId) this.characters.get(this.hoveredId)?.setLabelVisible(false);
+    this.hoveredId = id;
+    if (id) this.characters.get(id)?.setLabelVisible(true);
+    this.pointerCanvas.style.cursor = id ? 'pointer' : '';
+  }
+
+  /** Glides the camera to centre on an employee and zoom in a little (cancelled by any manual orbit/zoom). */
+  focusOn(agentId: string): void {
+    const character = this.characters.get(agentId);
+    if (!character) return;
+    const p = character.position;
+    this.focusTarget = { target: new THREE.Vector3(p.x, 0.4, p.z), zoom: Math.max(this.camera.zoom, FOCUS_ZOOM) };
+  }
+
+  /** Returns to the whole-floor overview. */
+  resetView(): void {
+    this.focusTarget = { target: new THREE.Vector3(0, 0.4, 0), zoom: 1 };
+  }
+
+  private tickFocus(deltaSeconds: number): void {
+    if (!this.focusTarget) return;
+    const k = 1 - Math.exp(-FOCUS_EASE * deltaSeconds);
+    const { target, zoom } = this.focusTarget;
+    const shift = target.clone().sub(this.controls.target).multiplyScalar(k);
+    this.controls.target.add(shift);
+    this.camera.position.add(shift);
+    this.camera.zoom += (zoom - this.camera.zoom) * k;
+    this.camera.updateProjectionMatrix();
+    if (shift.lengthSq() < 1e-6 && Math.abs(zoom - this.camera.zoom) < 0.002) this.focusTarget = null;
+  }
 
   setAspect(width: number, height: number): void {
     const aspect = width / Math.max(1, height);
@@ -236,6 +295,7 @@ export class OfficeScene3D {
   /** Advances all animation state. Call once per frame before rendering; does not render itself (see OfficeFloor3D.tsx's loop). */
   tick(deltaMS: number): void {
     const deltaSeconds = deltaMS / 1000;
+    this.tickFocus(deltaSeconds);
     this.controls.update();
     for (const character of this.characters.values()) character.update(deltaSeconds);
     this.tickWalks(deltaMS);
@@ -247,6 +307,8 @@ export class OfficeScene3D {
 
   destroy(): void {
     this.pointerCanvas.removeEventListener('pointerdown', this.handlePointerDown);
+    this.pointerCanvas.removeEventListener('pointermove', this.handlePointerMove);
+    this.pointerCanvas.removeEventListener('pointerleave', this.handlePointerLeave);
     for (const character of this.characters.values()) character.destroy();
     this.characters.clear();
     this.controls.dispose();
@@ -259,14 +321,15 @@ export class OfficeScene3D {
     this.scene.add(hemi);
 
     const sun = new THREE.DirectionalLight(0xfff2d8, 1.15);
-    sun.position.set(10, 16, 8);
+    sun.position.set(12, 20, 10);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
-    sun.shadow.camera.left = -20;
-    sun.shadow.camera.right = 20;
-    sun.shadow.camera.top = 14;
-    sun.shadow.camera.bottom = -14;
-    sun.shadow.camera.far = 40;
+    sun.shadow.camera.left = -24;
+    sun.shadow.camera.right = 24;
+    sun.shadow.camera.top = 17;
+    sun.shadow.camera.bottom = -17;
+    sun.shadow.camera.far = 50;
+    sun.shadow.radius = 3;
     sun.shadow.bias = -0.0015;
     this.scene.add(sun);
   }
@@ -409,6 +472,48 @@ export class OfficeScene3D {
     group.add(chair);
   }
 
+  /**
+   * A hanging sign over each department's pod, centred above its desks and
+   * tinted with the department's rug color, so twenty desks read as six
+   * teams at a glance.
+   */
+  private buildDepartmentSigns(): void {
+    for (const dept of DEPARTMENTS) {
+      const members = this.agents.filter((a) => a.dept === dept.id);
+      if (members.length === 0) continue;
+      const points = members.map((a) => toWorld({ x: a.home_x, y: a.home_y }));
+      const x = points.reduce((sum, p) => sum + p.x, 0) / points.length;
+      const z = Math.min(...points.map((p) => p.z)) - 1.3;
+      const color = rugColorFor(members[0]) ?? 0x9aa4b2;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 128;
+      const ctx = canvas.getContext('2d')!;
+      ctx.fillStyle = '#' + color.toString(16).padStart(6, '0');
+      ctx.beginPath();
+      ctx.roundRect(4, 4, 504, 120, 28);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(20, 24, 30, 0.88)';
+      ctx.font = '700 60px Inter, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(dept.label.toUpperCase(), 256, 68);
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = 4;
+
+      const width = Math.min(4.2, 2.6 + members.length * 0.3);
+      const sign = new THREE.Mesh(
+        new THREE.PlaneGeometry(width, width / 4),
+        new THREE.MeshBasicMaterial({ map: texture, transparent: true, side: THREE.DoubleSide })
+      );
+      sign.position.set(x, 1.8, z);
+      sign.rotation.x = -0.35; // tipped toward the camera so it stays legible from above
+      this.scene.add(sign);
+    }
+  }
+
   private buildReviewTable(): void {
     const group = new THREE.Group();
     group.position.set(REVIEW_TABLE_WORLD.x, 0, REVIEW_TABLE_WORLD.z);
@@ -531,6 +636,7 @@ export class OfficeScene3D {
         continue;
       }
       state.elapsedMs += deltaMS;
+      character.setWalking(state.phase !== 'atStop');
 
       if (state.phase === 'toStop') {
         const target = state.stops[0].pos;
@@ -564,6 +670,8 @@ export class OfficeScene3D {
         character.setFacing(state.yaw);
         if (t >= 1) {
           this.walkStates.delete(agentId);
+          character.setWalking(false);
+          character.setFacing(0);
         }
       }
     }

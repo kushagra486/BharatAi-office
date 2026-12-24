@@ -34,7 +34,12 @@ function estimateEtaMinutes(taskCount: number): number {
   return Math.max(10, taskCount * 4);
 }
 
-export async function decomposeBrief(brief: string): Promise<Task[]> {
+/**
+ * With `draft: true` (projects started from Nova chat) the tasks are created
+ * as drafts and the brief waits in 'awaiting_approval' — the worker only
+ * dispatches 'idle' tasks, so nothing starts until approvePlan() runs.
+ */
+export async function decomposeBrief(brief: string, opts: { draft?: boolean } = {}): Promise<Task[]> {
   await hive.setBrief({ brief, status: 'planning' });
 
   const roster = EMPLOYEE_ROSTER.map((a) => `- ${a.id}: ${a.role} (${a.dept})`).join('\n');
@@ -74,12 +79,26 @@ Rules:
         title: t.title ?? t.id,
         description: t.description ?? '',
         dependsOn: t.dependsOn ?? [],
+        status: opts.draft ? 'draft' : 'idle',
       })
     );
   }
 
-  await hive.setBrief({ brief, status: 'in_progress', etaMinutes: estimateEtaMinutes(created.length) });
+  await hive.setBrief({
+    brief,
+    status: opts.draft ? 'awaiting_approval' : 'in_progress',
+    etaMinutes: estimateEtaMinutes(created.length),
+  });
   return created;
+}
+
+/** The user approved Nova's plan: drafts become idle (the worker picks them up) and the project starts. */
+export async function approvePlan(): Promise<number> {
+  const brief = await hive.getBrief();
+  if (!brief || brief.status !== 'awaiting_approval') throw new Error('There is no plan waiting for approval.');
+  const count = await hive.approveDraftTasks();
+  await hive.setBrief({ brief: brief.brief, status: 'in_progress', etaMinutes: estimateEtaMinutes(count) });
+  return count;
 }
 
 // --- 2. Escalation triage ------------------------------------------------------
@@ -117,7 +136,11 @@ resolving it yourself.`;
   }
 
   if (result.escalate) {
-    await hive.raiseEscalation({ agentId: message.from_agent, description: `${message.body} — ${result.reason}` });
+    const escalation = await hive.raiseEscalation({ agentId: message.from_agent, description: `${message.body} — ${result.reason}` });
+    const name = ROSTER.find((a) => a.id === message.from_agent)?.name ?? message.from_agent;
+    await hive.postToProjectThread(`**${name} is stuck and needs your decision.** ${result.reason}`, {
+      alert: { agentId: message.from_agent, kind: 'escalation', escalationId: escalation.id },
+    });
   } else {
     await hive.addMemory({
       agentId: 'nova',
@@ -157,19 +180,24 @@ Employee reports filed on completed tasks:
 ${reportText}
 
 Check these outputs for consistency with the brief, then write the final
-deliverable summary. Respond with strict JSON only:
-{ "reasoning": string, "consistent": boolean, "summary": string, "concerns": string[] }
+deliverable summary, and suggest 3 short follow-up briefs the user could
+give next to build on this work. Respond with strict JSON only:
+{ "reasoning": string, "consistent": boolean, "summary": string, "concerns": string[], "nextBriefs": string[] }
 
 "reasoning" comes first: briefly check the reports against the brief
 before deciding.`;
 
   let summary = 'QA pass could not run (LLM provider unreachable).';
+  let nextBriefs: string[] = [];
   try {
     const parsed = await chatCompleteJson('nova', NOVA_SYSTEM_PROMPT, prompt);
     summary = typeof parsed.summary === 'string' ? parsed.summary : summary;
     const concerns = Array.isArray(parsed.concerns) ? (parsed.concerns as string[]) : [];
     if (concerns.length) {
       summary += `\n\nConcerns:\n${concerns.map((c) => `- ${c}`).join('\n')}`;
+    }
+    if (Array.isArray(parsed.nextBriefs)) {
+      nextBriefs = (parsed.nextBriefs as unknown[]).filter((b): b is string => typeof b === 'string').slice(0, 3);
     }
   } catch (err) {
     console.error('[nova] QA pass failed', err);
@@ -182,6 +210,10 @@ before deciding.`;
   // needed (the old qaCompletedForBrief) now that this runs as
   // infrequent, non-overlapping scheduled ticks rather than a 4s loop.
   await hive.setBrief({ brief: brief.brief, status: 'complete', etaMinutes: 0 });
+  await hive.postToProjectThread(
+    `**The project is done.** ${summary}\n\nThe deliverables are on the Output page.`,
+    nextBriefs.length ? { suggestions: nextBriefs } : {}
+  );
 }
 
 // --- human resolutions from the Approvals Dock ---------------------------------

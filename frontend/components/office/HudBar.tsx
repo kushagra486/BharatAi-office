@@ -1,12 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import { useClock } from '@/hooks/useClock';
 import { getToken } from '@/lib/authToken';
 import { logout } from '@/lib/daemonApi';
 import { Button } from '@/components/ui/Button';
+import { useAppShell } from '@/components/shell/AppShell';
 
 export interface HudBarProps {
   sessionId: string;
@@ -16,34 +15,6 @@ export interface HudBarProps {
   pendingApprovals?: number;
   onOpenRecall?: () => void;
   onOpenApprovals?: () => void;
-}
-
-const NAV_LINKS = [
-  { href: '/', label: 'Office' },
-  { href: '/dashboard', label: 'Dashboard' },
-  { href: '/status', label: 'Status' },
-];
-
-function SiteNav() {
-  const pathname = usePathname();
-  return (
-    <nav className="hidden items-center gap-0.5 rounded-full border border-line/60 bg-surface/60 p-0.5 sm:flex">
-      {NAV_LINKS.map((link) => {
-        const active = pathname === link.href;
-        return (
-          <Link
-            key={link.href}
-            href={link.href}
-            className={`rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors ${
-              active ? 'bg-violet/15 text-violet' : 'text-ink-faint hover:text-ink'
-            }`}
-          >
-            {link.label}
-          </Link>
-        );
-      })}
-    </nav>
-  );
 }
 
 // Only rendered once we know there's actually a session token to log out
@@ -61,38 +32,9 @@ function LogoutButton() {
   );
 }
 
-/**
- * Mobile-only page switcher — SiteNav's own links are `hidden` below `sm`
- * (there isn't room for brand + clock + 3 nav links + status + action
- * buttons on one ~375px-wide row), so this is a second row in the same
- * sticky header instead: page switching stays reachable from the top bar
- * on every page, at a real touch-target height, rather than disappearing
- * on phones or moving into a hamburger/overlay.
- */
-function MobileNav() {
-  const pathname = usePathname();
-  return (
-    <nav className="flex items-stretch border-t border-line/60 sm:hidden">
-      {NAV_LINKS.map((link) => {
-        const active = pathname === link.href;
-        return (
-          <Link
-            key={link.href}
-            href={link.href}
-            className={`min-h-11 flex-1 py-2.5 text-center text-[13px] font-medium transition-colors ${
-              active ? 'bg-violet/10 text-violet' : 'text-ink-faint active:bg-line/30'
-            }`}
-          >
-            {link.label}
-          </Link>
-        );
-      })}
-    </nav>
-  );
-}
-
 export function HudBar({ sessionId, connected, pendingApprovals, onOpenRecall, onOpenApprovals }: HudBarProps) {
   const now = useClock();
+  const shell = useAppShell();
 
   return (
     <header className="sticky top-0 z-30 flex flex-col border-b border-line bg-void/90 backdrop-blur relative">
@@ -105,7 +47,20 @@ export function HudBar({ sessionId, connected, pendingApprovals, onOpenRecall, o
       />
       <div className="flex items-center justify-between px-4 py-2.5">
       <div className="flex items-center gap-4">
-        <div className="flex items-center gap-2">
+        {shell && (
+          <button
+            type="button"
+            onClick={shell.openNav}
+            aria-label="Open navigation"
+            className="-ml-1 flex h-10 w-10 items-center justify-center rounded-xl text-ink-muted transition-colors hover:bg-line/40 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet/50 lg:hidden"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" className="h-5 w-5" aria-hidden>
+              <path d="M4 7h16M4 12h16M4 17h16" />
+            </svg>
+          </button>
+        )}
+        {/* The sidebar carries the brand on large screens; repeat it here only where the sidebar is a hidden drawer. */}
+        <div className={`flex items-center gap-2 ${shell ? 'lg:hidden' : ''}`}>
           {/* Restrained Bharat accent (PRD 7.1): saffron/india-green on brand chrome only. */}
           <span className="h-2 w-2 rounded-full bg-saffron" />
           <span className="h-2 w-2 rounded-full bg-ink" />
@@ -113,7 +68,7 @@ export function HudBar({ sessionId, connected, pendingApprovals, onOpenRecall, o
           <span className="ml-1 text-[13px] font-semibold tracking-tight text-ink">Bharat AI Office</span>
         </div>
 
-        <div className="hidden h-4 w-px bg-line sm:block" />
+        <div className={`hidden h-4 w-px bg-line sm:block ${shell ? 'lg:hidden' : ''}`} />
 
         <div className="hidden items-center gap-2 font-mono text-[11px] text-ink-faint sm:flex">
           <span className="rounded-lg border border-line px-2 py-1 tabular-nums">
@@ -124,8 +79,6 @@ export function HudBar({ sessionId, connected, pendingApprovals, onOpenRecall, o
           </span>
         </div>
 
-        <div className="hidden h-4 w-px bg-line md:block" />
-        <SiteNav />
       </div>
 
       <div className="flex items-center gap-2">
@@ -165,7 +118,6 @@ export function HudBar({ sessionId, connected, pendingApprovals, onOpenRecall, o
         <LogoutButton />
       </div>
       </div>
-      <MobileNav />
     </header>
   );
 }

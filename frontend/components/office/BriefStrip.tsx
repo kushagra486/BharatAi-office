@@ -13,6 +13,7 @@ export interface BriefStripProps {
 
 const STATUS_LABEL: Record<string, string> = {
   planning: 'Nova is planning…',
+  awaiting_approval: 'Plan awaiting your approval',
   in_progress: 'In progress',
   complete: 'Shipped',
 };

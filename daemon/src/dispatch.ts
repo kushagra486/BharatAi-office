@@ -78,6 +78,19 @@ export async function dispatchReadyTasks(): Promise<void> {
   }
 }
 
+// A task is only ever `working` while this process runs it, so any task still
+// `working` at boot was orphaned by a previous instance dying mid-run (a
+// redeploy, crash or host restart). isReady() only picks up `idle` tasks, so
+// without this they'd stall their whole dependency chain forever. Assumes a
+// single worker — never run two instances against the same database.
+export async function recoverOrphanedTasks(): Promise<void> {
+  const orphaned = await hive.listTasks({ status: 'working' });
+  for (const task of orphaned) {
+    await hive.updateTaskStatus(task.id, 'idle');
+    console.log(`[dispatch] recovered orphaned task ${task.id} (${task.agent_id}) — reset working → idle`);
+  }
+}
+
 let loopHandle: ReturnType<typeof setInterval> | null = null;
 
 export function startDispatchLoop(): void {

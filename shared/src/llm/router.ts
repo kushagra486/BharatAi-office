@@ -1,7 +1,9 @@
 import type { ChatCompletion, ChatCompletionMessageParam, ChatCompletionTool } from 'openai/resources/chat/completions';
 import type { LlmUsageByAgent, LlmUsageStats, ModelUsageStats } from '../llm-types';
 import { AGENT_TIER, TIER_POOLS, assignmentFor, type Assignment, type ModelRef } from './assignments';
-import { getClient, isProviderConfigured } from './providers';
+import { PROVIDERS, getClient, isProviderConfigured } from './providers';
+import { ensureKeysFresh, keySource, setKeyStatus } from './keyStore';
+import { reportHelmUsage } from './helmReport';
 import { acquireSlot, getHeadroomFraction, reconcileTokens, withRetry } from './rateLimiter';
 import { db } from '../supabaseHive';
 
@@ -137,6 +139,7 @@ export async function pickTaskAssignment(agentId: string): Promise<Assignment> {
   if (!tier) return assignmentFor(agentId);
 
   try {
+    await ensureKeysFresh();
     const pool = TIER_POOLS[tier].filter((ref) => isProviderConfigured(ref.provider));
     if (pool.length === 0) return assignmentFor(agentId);
 
@@ -179,23 +182,47 @@ export async function chatComplete(
   assignmentOverride?: Assignment,
   onWarning?: WarnFn
 ): Promise<ChatCompletion> {
+  await ensureKeysFresh();
   const assignment = assignmentOverride ?? assignmentFor(agentId);
   const candidates = [assignment.primary, ...assignment.fallbacks].filter((ref) => isProviderConfigured(ref.provider));
 
   if (candidates.length === 0) {
     throw new Error(
-      `No configured LLM provider available for agent "${agentId}" — set at least one of NVIDIA_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY in the environment.`
+      `No configured LLM provider available for agent "${agentId}" — add a key on the Keys page (or set NVIDIA_API_KEY / GROQ_API_KEY / OPENROUTER_API_KEY).`
     );
   }
 
   let lastErr: unknown;
   for (const ref of candidates) {
     try {
+      const startedAt = Date.now();
       const completion = await callModel(ref, params, onWarning);
       await recordUsage(agentId, ref, completion);
+      await reportHelmUsage({
+        service: ref.provider,
+        model: completion.model || ref.model,
+        keyName: PROVIDERS[ref.provider].apiKeyEnv,
+        tokensIn: completion.usage?.prompt_tokens,
+        tokensOut: completion.usage?.completion_tokens,
+        ok: true,
+        latencyMs: Date.now() - startedAt,
+      });
       return completion;
     } catch (err) {
       lastErr = err;
+      // A rejected key shows up red on the Keys page right away instead of
+      // waiting for the daily check.
+      const status = (err as { status?: number })?.status;
+      if ((status === 401 || status === 403) && keySource(ref.provider) === 'vault') {
+        await setKeyStatus(ref.provider, 'invalid', `Rejected by ${ref.provider} (HTTP ${status}) during a real call — create a new key`).catch(() => {});
+      }
+      await reportHelmUsage({
+        service: ref.provider,
+        model: ref.model,
+        keyName: PROVIDERS[ref.provider].apiKeyEnv,
+        ok: false,
+        error: err instanceof Error ? err.message.slice(0, 300) : String(err).slice(0, 300),
+      });
       console.error(`[llm-router] ${agentId} via ${ref.provider}:${ref.model} failed, trying next candidate`, err);
     }
   }

@@ -10,6 +10,10 @@ import type {
   ProjectFile,
   Task,
   TaskStatus,
+  ChatMessage,
+  ChatMessageMeta,
+  ChatRole,
+  ChatThread,
 } from './hive-types';
 
 // Replaces daemon/src/hive/hive.ts's better-sqlite3 calls for the
@@ -377,4 +381,160 @@ export async function clearTaskDiffs(): Promise<void> {
     .storage.from(PROJECT_DIFFS_BUCKET)
     .remove(data.map((f) => f.name));
   if (removeError) throw new Error(removeError.message);
+}
+
+// --- plan editing (draft tasks awaiting the user's approval) -----------------
+
+export async function updateTask(
+  taskId: string,
+  fields: { title?: string; description?: string; agentId?: string }
+): Promise<Task> {
+  const patch: Record<string, string> = { updated_at: new Date().toISOString() };
+  if (fields.title !== undefined) patch.title = fields.title;
+  if (fields.description !== undefined) patch.description = fields.description;
+  if (fields.agentId !== undefined) patch.agent_id = fields.agentId;
+  return orThrow<Task>(await db().from('tasks').update(patch).eq('id', taskId).select().single());
+}
+
+/**
+ * Removes a draft task. Tasks that depended on it inherit its own
+ * prerequisites instead, so removing a middle step keeps the order intact
+ * (qa → after integrate, not "start immediately") and nothing waits forever.
+ */
+export async function deleteDraftTask(taskId: string): Promise<void> {
+  const removed = await getTask(taskId);
+  if (!removed || removed.status !== 'draft') throw new Error('only draft tasks can be removed');
+  const { error } = await db().from('tasks').delete().eq('id', taskId).eq('status', 'draft');
+  if (error) throw new Error(error.message);
+  for (const t of await listTasks()) {
+    if (t.depends_on.includes(taskId)) {
+      const deps = [...new Set([...t.depends_on.filter((d) => d !== taskId), ...removed.depends_on])];
+      const { error: depError } = await db().from('tasks').update({ depends_on: deps }).eq('id', t.id);
+      if (depError) throw new Error(depError.message);
+    }
+  }
+}
+
+/** Approves the plan: every draft task becomes idle, which is what the worker's dispatch loop picks up. */
+export async function approveDraftTasks(): Promise<number> {
+  const { data, error } = await db()
+    .from('tasks')
+    .update({ status: 'idle', updated_at: new Date().toISOString() })
+    .eq('status', 'draft')
+    .select('id');
+  if (error) throw new Error(error.message);
+  return data?.length ?? 0;
+}
+
+// --- Nova chat ------------------------------------------------------------------
+
+export async function createChatThread(input: { title?: string; projectCreatedAt?: string | null } = {}): Promise<ChatThread> {
+  return orThrow<ChatThread>(
+    await db()
+      .from('chat_threads')
+      .insert({ title: input.title ?? 'New chat', project_created_at: input.projectCreatedAt ?? null })
+      .select()
+      .single()
+  );
+}
+
+export async function listChatThreads(limit = 50): Promise<ChatThread[]> {
+  return orThrow(await db().from('chat_threads').select('*').order('updated_at', { ascending: false }).limit(limit));
+}
+
+export async function getChatThread(id: string): Promise<ChatThread | undefined> {
+  const { data, error } = await db().from('chat_threads').select('*').eq('id', id).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data ?? undefined;
+}
+
+export async function updateChatThread(id: string, fields: { title?: string; projectCreatedAt?: string | null }): Promise<void> {
+  const patch: Record<string, string | null> = { updated_at: new Date().toISOString() };
+  if (fields.title !== undefined) patch.title = fields.title;
+  if (fields.projectCreatedAt !== undefined) patch.project_created_at = fields.projectCreatedAt;
+  const { error } = await db().from('chat_threads').update(patch).eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
+/** The thread that started the current project, if any — where stall alerts and QA results get posted. */
+export async function findThreadForProject(projectCreatedAt: string): Promise<ChatThread | undefined> {
+  const { data, error } = await db()
+    .from('chat_threads')
+    .select('*')
+    .eq('project_created_at', projectCreatedAt)
+    .order('created_at', { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return data ?? undefined;
+}
+
+export async function listThreadMessages(threadId: string, limit = 200): Promise<ChatMessage[]> {
+  return orThrow(
+    await db().from('chat_messages').select('*').eq('thread_id', threadId).order('created_at', { ascending: true }).limit(limit)
+  );
+}
+
+export async function addChatMessage(input: {
+  threadId: string | null;
+  role: ChatRole;
+  content: string;
+  agentId?: string | null;
+  meta?: ChatMessageMeta | null;
+}): Promise<ChatMessage> {
+  const message = orThrow<ChatMessage>(
+    await db()
+      .from('chat_messages')
+      .insert({
+        thread_id: input.threadId,
+        role: input.role,
+        content: input.content,
+        agent_id: input.agentId ?? null,
+        meta: input.meta ?? null,
+      })
+      .select()
+      .single()
+  );
+  if (input.threadId) await updateChatThread(input.threadId, {}); // bump updated_at so the sidebar orders by activity
+  return message;
+}
+
+/**
+ * Posts a Nova system note into the thread that started the current
+ * project (stall alerts, QA results). Best-effort: a project started
+ * outside chat (the Office page's brief bar) has no thread, and an alert
+ * failing to post must never break the caller's real work.
+ */
+export async function postToProjectThread(content: string, meta: ChatMessageMeta): Promise<void> {
+  try {
+    const brief = await getBrief();
+    if (!brief) return;
+    const thread = await findThreadForProject(brief.createdAt);
+    if (!thread) return;
+    await addChatMessage({ threadId: thread.id, role: 'system', content, meta });
+  } catch (err) {
+    console.error('[supabaseHive] failed to post to project thread', err);
+  }
+}
+
+// --- user → agent instructions (delivered by the worker mid-task) ------------
+
+/** The user's messages to one agent that haven't reached it yet, oldest first. */
+export async function listUndeliveredInstructions(agentId: string): Promise<ChatMessage[]> {
+  return orThrow(
+    await db()
+      .from('chat_messages')
+      .select('*')
+      .eq('agent_id', agentId)
+      .eq('role', 'user')
+      .is('thread_id', null)
+      .is('delivered_at', null)
+      .order('created_at', { ascending: true })
+  );
+}
+
+export async function markInstructionsDelivered(ids: number[]): Promise<void> {
+  if (ids.length === 0) return;
+  const { error } = await db().from('chat_messages').update({ delivered_at: new Date().toISOString() }).in('id', ids);
+  if (error) throw new Error(error.message);
 }

@@ -5,9 +5,78 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
-_Nothing yet. Every update ships as a new version; see "Versioning & fallbacks" in CLAUDE.md._
+## v1.4.0 — 2026-12-24 — Nova chat, team of 20, bigger 3D office, Keys page (falls back to v1.3.0)
 
-## v1.3.0 — 2026-12-17 — Redesign (live in production; falls back to v1.2.0)
+Released early, at the owner's request, so the Keys page can be used. The
+worker isn't running yet (hosting undecided), so task execution itself is
+not yet verified end-to-end. Everything below was built and tested on
+Vercel previews.
+
+Rollback note: v1.3.0 reads agents from the `agents` table, which now has
+20 rows; on v1.3.0 the 9 new employees appear as desks without characters
+on the old floor (cosmetic only).
+
+Keys page:
+
+- `/keys`: paste an AI provider key once. It is stored encrypted in
+  Supabase Vault, tested straight away, and used by the API routes and the
+  worker within a minute, without editing Vercel or redeploying. Env vars
+  remain the fallback.
+- The page is locked by an owner password (scrypt, set once with a
+  single-use setup code). Keys are write-only, and only the last 4
+  characters are ever shown again.
+- Keys are re-checked daily from the nova-tick cron; a key a provider
+  rejects during real work is marked as rejected.
+- DB (additive): `provider_keys`, `owner_auth`, and service-role-only
+  `provider_key_*` functions.
+
+Team of 20 + 3D office upgrade:
+
+- Nine new employees: Aanya (Product Manager), Aditya (Researcher), Kabir
+  (Mobile Developer), Zoya (Data Engineer), Rohan (Marketing Lead), Kavya
+  (Content Writer), Vikram (SEO Specialist), Neha (Customer Support Lead),
+  Sana (Legal & Compliance). New departments: Product and Growth. Each has a
+  role scope, LLM routing and tier, an identity color, a 3D character and
+  a portrait.
+- The roster now comes from code (`shared/src/roster.ts`), not the
+  `agents` table; the table only backs foreign keys. The nine new rows
+  were inserted (additive) at release.
+- 3D office: the floor grows from 30x17 to 40x24, with desks in department
+  pods and hanging department signs. Characters breathe, glance around and
+  bounce as they walk, and have contact shadows. Hovering shows a name tag;
+  clicking glides the camera onto that employee and opens their panel.
+- `frontend/assets-src/minecraft-characters/generate.mjs` generates the new
+  characters on the same rig as the original 11.
+
+- Worker startup recovery: tasks left `working` by a worker that died
+  mid-run (redeploy, crash, host restart) are reset to `idle` on boot, so
+  their dependency chain resumes instead of stalling forever (the
+  "what is ai" project had been frozen this way since 2026-09-28).
+- Fixed Groq (and any provider with a tokens-per-minute limit) failing on
+  every call since the TPM rate-limiting release (2026-09-22): the rate
+  limiter writes a `minute_tokens` window, but the table's CHECK constraint
+  only allowed `minute`/`day`. Constraint widened (DB-only fix, live at once).
+- Railway retired: `railway.toml` removed; README and CLAUDE.md now point to
+  the worker on Northflank's free Sandbox (same Dockerfile, no public port).
+- Re-enabled the Nova tick GitHub Action (GitHub had disabled it for
+  inactivity) and cleared the stale "what is ai" project.
+- Nova chat (planned as v1.5.0): a Claude/ChatGPT-style chat at `/chat`
+  where you talk to Nova, the manager. Threads in a new left sidebar (each
+  linked to the project it started); Nova answers from live project state
+  and acts through tools — start a project, report status, instruct one
+  agent, pause/resume an agent, abandon a project.
+- Plan approval: projects started from chat are planned as draft tasks that
+  you can edit (title, assignee) or remove before pressing Approve; nothing
+  is dispatched until then.
+- Suggestion chips: starter prompts on a new chat, and three "what next"
+  briefs from Nova when a project finishes.
+- Stall alerts: when an agent fails or escalates, Nova posts a plain-language
+  alert in the project's chat with Approve/Deny inline.
+- Instructions to agents (via Nova) reach the running agent at its next step.
+- DB (additive): `chat_threads`, `chat_messages`; task statuses `draft` and
+  `paused`.
+
+## v1.3.0 — 2026-12-17 — Redesign (previous production; fallback for v1.4.0)
 
 - Versioning policy: every update now ships as a new tagged version, and the
   version it replaces stays tagged as the fallback. `v1.2.0` (current

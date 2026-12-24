@@ -24,6 +24,8 @@ const STATUS_DOT_CLASS: Record<WalkerStatus, string> = {
   idle: 'bg-[#6B7686]',
   blocked: 'bg-magenta animate-pulse-dot',
   done: 'bg-green',
+  draft: 'bg-violet',
+  paused: 'bg-amber',
 };
 
 // Role-shaped tokens (PRD 7.2): hexagon = engineering, diamond = design,

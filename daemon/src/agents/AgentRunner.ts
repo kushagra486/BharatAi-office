@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { ChatCompletionMessageParam } from 'openai/resources/chat/completions';
-import type { Agent, Task } from '@bharat-ai-office/shared';
+import { ROSTER, type Agent, type Task } from '@bharat-ai-office/shared';
 import { llmRouter, supabaseHive as hive } from '@bharat-ai-office/shared/server';
 import { env } from '../env';
 import { commitAgentWork } from '../git/gitModule';
@@ -174,6 +174,22 @@ class AgentRunner {
         return;
       }
 
+      // The user's instructions to this agent (sent from Nova chat or the
+      // agent's page) join the conversation at the next step. Best-effort:
+      // a lookup hiccup must not fail the task itself.
+      try {
+        const instructions = await hive.listUndeliveredInstructions(agentId);
+        if (instructions.length > 0) {
+          for (const msg of instructions) {
+            messages.push({ role: 'user', content: `Message from the office owner (follow it if it applies to your task): ${msg.content}` });
+            this.emit(agentId, taskId, `✉ instruction from you: ${msg.content}`);
+          }
+          await hive.markInstructionsDelivered(instructions.map((m) => m.id));
+        }
+      } catch (err) {
+        console.error(`[agent-runner] failed to deliver instructions to ${agentId}`, err);
+      }
+
       if (Date.now() - startedAt > WALL_CLOCK_LIMIT_MS) {
         outcome = { kind: 'failed', reason: 'exceeded the 10-minute time limit without finishing' };
         break;
@@ -292,7 +308,11 @@ class AgentRunner {
       } else {
         // A worker-detected operational failure, not a policy judgment call —
         // goes straight to the human.
-        await hive.raiseEscalation({ agentId, description: `Task "${taskId}" ${outcome.reason}. Needs review.` });
+        const escalation = await hive.raiseEscalation({ agentId, description: `Task "${taskId}" ${outcome.reason}. Needs review.` });
+        await hive.postToProjectThread(
+          `**${ROSTER.find((a) => a.id === agentId)?.name ?? agentId} couldn't finish "${taskId}"** — it ${outcome.reason}. Approve to have them retry it, or deny to leave it stopped.`,
+          { alert: { agentId, kind: 'failed', escalationId: escalation.id } }
+        );
       }
     } catch (err) {
       console.error(`[agent-runner] failed to record ${outcome.kind} for ${agentId}/${taskId} (task may have been deleted)`, err);

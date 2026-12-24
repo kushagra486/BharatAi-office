@@ -14,6 +14,7 @@ export function agentStatus(agentId: string, tasksByAgent: Map<string, Task[]>):
   const list = tasksByAgent.get(agentId) ?? [];
   if (list.some((t) => t.status === 'blocked')) return 'blocked';
   if (list.some((t) => t.status === 'working')) return 'working';
+  if (list.some((t) => t.status === 'paused')) return 'paused';
   if (list.length > 0 && list.every((t) => t.status === 'done')) return 'done';
   return 'idle';
 }
