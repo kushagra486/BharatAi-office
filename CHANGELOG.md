@@ -7,6 +7,20 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 Planned as v1.4.0 (fallback: v1.3.0) once the worker is confirmed running on Northflank.
 
+Keys page (planned v1.7.0):
+
+- `/keys`: paste an AI provider key once. It is stored encrypted in
+  Supabase Vault, tested straight away, and used by the API routes and the
+  worker within a minute, without editing Vercel or redeploying. Env vars
+  remain the fallback.
+- The page is locked by an owner password (scrypt, set once with a
+  single-use setup code). Keys are write-only, and only the last 4
+  characters are ever shown again.
+- Keys are re-checked daily from the nova-tick cron; a key a provider
+  rejects during real work is marked as rejected.
+- DB (additive): `provider_keys`, `owner_auth`, and service-role-only
+  `provider_key_*` functions.
+
 Team of 20 + 3D office upgrade (planned v1.6.0):
 
 - Nine new employees: Aanya (Product Manager), Aditya (Researcher), Kabir

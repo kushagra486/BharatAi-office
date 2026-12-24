@@ -106,7 +106,7 @@ function testRequest(provider: ProviderId, key: string): { url: string; init: Re
         init: {
           method: 'POST',
           headers: { ...auth, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ model: 'meta/llama-3.1-8b-instruct', messages: [{ role: 'user', content: 'hi' }], max_tokens: 1 }),
+          body: JSON.stringify({ model: 'z-ai/glm-5.3-flash', messages: [{ role: 'user', content: 'hi' }], max_tokens: 1 }),
         },
       };
     default:
